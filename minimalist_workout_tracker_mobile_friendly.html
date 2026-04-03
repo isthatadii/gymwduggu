@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>GymWDuggu</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<style>
+body { font-family: -apple-system, sans-serif; background:#0b0b0b; margin:0; padding:16px; color:#f5f5f5; }
+h1 { text-align:center; color:#ffd60a; }
+.card { background:#111; padding:16px; border-radius:16px; margin-bottom:16px; box-shadow:0 4px 12px rgba(255,214,10,0.1);} 
+input, select { width:100%; padding:10px; margin:6px 0; border-radius:10px; border:1px solid #333; background:#1a1a1a; color:#fff; }
+button { width:100%; padding:12px; border:none; border-radius:12px; background:#ffd60a; color:#000; font-weight:bold; margin-top:10px; }
+.entry { font-size:14px; padding:6px 0; border-bottom:1px solid #222; }
+canvas { margin-top:20px; background:#111; border-radius:12px; }
+b { color:#ffd60a; }
+.pr { color:#a855f7; font-weight:bold; }
+.work { color:#22c55e; }
+.low { color:#ef4444; }
+</style>
+</head>
+<body>
+<h1>🏋️ GymWDuggu</h1>
+
+<div class="card">
+<select id="muscle" onchange="filterExercises()">
+<option value="">Select Muscle Group</option>
+<option>Chest</option>
+<option>Back</option>
+<option>Legs</option>
+<option>Arms</option>
+<option>Shoulders</option>
+<option>Core</option>
+</select>
+
+<select id="machine">
+<option value="">Select Exercise</option>
+</select>
+
+<input id="sets" type="number" placeholder="Sets">
+<input id="reps" type="number" placeholder="Reps">
+<input id="weight" type="number" placeholder="Weight (kg)">
+<select id="intensity"><option>Intensity</option><option>Easy</option><option>Medium</option><option>Hard</option></select>
+<button onclick="addWorkout()">Add Workout</button>
+</div>
+
+<div class="card">
+<h3>📊 Progress</h3>
+<select onchange="changeRange(this.value)">
+<option value="30">Last 30</option>
+<option value="7">Week</option>
+<option value="1">Today</option>
+<option value="180">6 Months</option>
+</select>
+<canvas id="chart"></canvas>
+</div>
+
+<div class="card">
+<h3>📅 History</h3>
+<div id="history"></div>
+</div>
+
+<script>
+const exercises = {
+ Chest:["Chest Press","Bench Press","Incline Bench Press","Decline Bench Press","Cable Fly"],
+ Back:["Lat Pull Down","Seated Rows","T-Bar Rows","Deadlift","Pull Ups"],
+ Arms:["Tricep Pushdown","Single Arm Tricep Pushdown","Rope Hammer Curls","Hammer Curls","Bicep Curl","Preacher Curl"],
+ Shoulders:["Shoulder Press","Single Arm Delt Fly","Lateral Raise","Front Raise"],
+ Legs:["Squat","Leg Press","Leg Curl","Leg Extension","Calf Raise"],
+ Core:["Plank","Crunches","Hanging Leg Raise"]
+};
+
+let workouts = JSON.parse(localStorage.getItem('workouts')||'[]');
+let range = 30;
+
+function filterExercises(){
+ const m = muscle.value;
+ const select = machine;
+ select.innerHTML = '<option>Select Exercise</option>';
+ if(!m) return;
+ exercises[m].forEach(e=>{
+  const opt=document.createElement('option');
+  opt.textContent=e;
+  select.appendChild(opt);
+ });
+}
+
+function save(){ localStorage.setItem('workouts', JSON.stringify(workouts)); }
+
+function addWorkout(){
+ const w={
+  machine:machine.value,
+  sets:+sets.value,
+  reps:+reps.value,
+  weight:+weight.value,
+  intensity:intensity.value,
+  muscle:muscle.value,
+  date:new Date().toISOString()
+ };
+ workouts.push(w);
+ save();
+ render();
+ compareLast(w);
+}
+
+function compareLast(current){
+ const prev = workouts.slice(0,-1).reverse().find(w=>w.machine===current.machine);
+ if(!prev) return;
+ const diff = current.weight - prev.weight;
+ alert(diff>0?`⬆️ Stronger by ${diff}kg`:
+       diff<0?`⬇️ Lower by ${Math.abs(diff)}kg`:
+       "Same strength as last time");
+}
+
+function changeRange(r){ range = +r; renderChart(); }
+
+function getPR(machine){
+ const weights = workouts.filter(w=>w.machine===machine).map(w=>w.weight);
+ return Math.max(...weights);
+}
+
+function classify(w){
+ const pr = getPR(w.machine);
+ if(w.weight === pr) return 'pr';
+ if(w.weight >= pr * 0.75) return 'work';
+ return 'low';
+}
+
+function render(){
+ const hist=document.getElementById('history'); hist.innerHTML='';
+ const grouped={};
+ workouts.forEach(w=>{
+  const d=new Date(w.date).toLocaleDateString();
+  (grouped[d]=grouped[d]||[]).push(w);
+ });
+ Object.keys(grouped).reverse().forEach(d=>{
+  hist.innerHTML+=`<b>${d}</b>`;
+  grouped[d].forEach(w=>{
+   const cls = classify(w);
+   hist.innerHTML+=`<div class='entry ${cls}'>${w.machine} ${w.weight}kg ${w.sets}x${w.reps} (${w.muscle})</div>`;
+  });
+ });
+ renderChart();
+}
+
+function renderChart(){
+ const ctx=document.getElementById('chart');
+ const filtered = workouts.slice(-range);
+ const labels=filtered.map(w=>new Date(w.date).toLocaleDateString());
+ const data=filtered.map(w=>w.weight);
+ new Chart(ctx,{type:'line',data:{labels,datasets:[{label:'Progress',data}]}});
+}
+
+render();
+</script>
+
+</body>
+</html>
